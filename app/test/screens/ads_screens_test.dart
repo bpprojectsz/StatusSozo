@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:statussozo/core/contracts/consent_service.dart';
@@ -14,6 +16,7 @@ import 'package:statussozo/widgets/media/status_tile.dart';
 import 'package:statussozo/widgets/primitives/nav_icon_button.dart';
 import 'package:statussozo/widgets/primitives/primary_button.dart';
 import 'package:statussozo/widgets/sheets/app_sheet.dart';
+import 'package:statussozo/widgets/sheets/theme_sheet.dart';
 import 'package:statussozo/widgets/viewer/video_surface.dart';
 
 import '../fakes/fakes.dart';
@@ -419,9 +422,16 @@ void main() {
       await arm(tester);
       await pumpScreen(tester, const HomeScreen());
       await selectAndSave(tester, 2);
-      // Open the Theme sheet during the pause.
-      await tester.tap(find.byType(NavIconButton).at(0), warnIfMissed: false);
+      // Open a sheet during the pause.
+      unawaited(
+        showThemeSheet(
+          tester.element(find.byType(HomeScreen)),
+          current: ThemePreference.system,
+          onSelected: (ThemePreference _) {},
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 300));
+      expect(SheetTracker.open, 1);
       await afterPause(tester);
       expect(rig.adService.showCalls, 0);
       expect(rig.services.settings.settings.adPending, isTrue);
