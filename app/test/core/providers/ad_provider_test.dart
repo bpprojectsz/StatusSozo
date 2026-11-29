@@ -399,6 +399,7 @@ void main() {
       expect(again.settings.adPending, isTrue);
       expect(again.settings.adLastShownMs, isNotNull);
       again.dispose();
+      provider = build();
     });
 
     test('a guard that says no keeps the ad pending until the next action', () async {

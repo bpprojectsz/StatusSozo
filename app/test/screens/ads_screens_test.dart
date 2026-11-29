@@ -404,6 +404,11 @@ void main() {
       expect(tally(), 7);
       expect(rig.services.settings.settings.adPending, isTrue);
       expect(rig.adService.showCalls, 0);
+      // Closing the viewer is an action that may show the waiting ad.
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      await afterPause(tester);
+      expect(rig.adService.showCalls, 1);
     });
 
     testScreen('the ad never appears over an open sheet', (

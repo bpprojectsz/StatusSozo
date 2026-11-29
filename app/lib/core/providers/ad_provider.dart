@@ -226,7 +226,9 @@ class AdProvider extends ValueNotifier<AdProviderState> {
       lastFailedMs: _lastFailedMs,
     );
     if (decision.state != before) {
-      await _save(decision.state);
+      // The in-memory state is already updated; writing it to the phone never
+      // holds up the ad.
+      unawaited(_save(decision.state));
     }
     if (decision.attempt) {
       _scheduleAttempt();
@@ -274,7 +276,7 @@ class AdProvider extends ValueNotifier<AdProviderState> {
       if (shown) {
         _lastFailedMs = null;
         _lastInterstitialAt = _now();
-        await _save(_policy.shown(_now().millisecondsSinceEpoch));
+        unawaited(_save(_policy.shown(_now().millisecondsSinceEpoch)));
       } else {
         _lastFailedMs = _now().millisecondsSinceEpoch;
       }
