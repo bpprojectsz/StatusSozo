@@ -1,0 +1,20 @@
+11-29 09:48:22.780 D/AndroidRuntime( 5727): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+11-29 09:48:22.835 I/AndroidRuntime( 5727): Using default boot image
+11-29 09:48:22.835 I/AndroidRuntime( 5727): Leaving lock profiling enabled
+11-29 09:48:23.257 I/AndroidRuntime( 4438): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:23.392 D/AndroidRuntime( 5727): Calling main entry com.android.commands.uiautomator.Launcher
+11-29 09:48:25.015 I/AndroidRuntime( 5763): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:25.914 I/AndroidRuntime( 5785): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:26.317 I/AndroidRuntime( 5810): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:26.413 D/AndroidRuntime( 5727): Shutting down VM
+11-29 09:48:27.176 I/AndroidRuntime( 5850): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:27.333 I/AndroidRuntime( 5867): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:27.438 I/AndroidRuntime( 5886): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:27.537 I/AndroidRuntime( 5909): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:27.828 I/AndroidRuntime( 5928): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:32.818 D/AndroidRuntime( 5978): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+11-29 09:48:32.841 I/AndroidRuntime( 5978): Using default boot image
+11-29 09:48:32.841 I/AndroidRuntime( 5978): Leaving lock profiling enabled
+11-29 09:48:33.097 I/AndroidRuntime( 5981): VM exiting with result code 0, cleanup skipped.
+11-29 09:48:33.237 D/AndroidRuntime( 5978): Calling main entry com.android.commands.uiautomator.Launcher
+11-29 09:48:33.435 I/AndroidRuntime( 6012): VM exiting with result code 0, cleanup skipped.
