@@ -163,3 +163,12 @@ Play account type and creation date; AdMob publisher ID; his "build" go-ahead; r
 - New strings: sourceAll, tileLabelWithSource (11 languages).
 - Emulator (API 33 and 34, commit 25ca3cd): the second picker opened by itself, both sources connected, Home opened on All (All 19, Standard 14, Business 5), the viewer banner sits above the gesture bar, a test interstitial showed after a photo save in the viewer.
 - Known limit, not changed: duplicate detection (the Saved badge and the "already saved" skip) still goes by file name only. Two different files with the same name from the two apps would be treated as one.
+
+
+## b22 (header icons and the new full-screen ad rules)
+- Home header: Theme and Language chips before Saved and Settings. Theme opens a System / Light / Dark sheet; Language opens the language sheet. No new strings.
+- Interstitials now use ONE tally for the whole app (`InterstitialPolicy`, `AdAction`). Every counted action adds one; a batch is one action. At 7 an ad is pending and the tally stops. It shows on the first action that may show it, after at least 7 minutes since the last ad, so the 7th itself if the gap has passed. The tally resets only when an ad actually shows. A failed attempt (no ad ready or the show failed) is not retried for 60 seconds. No daily limit. The tally, the pending flag and the last-shown time are saved in settings (`adTally`, `adPending`, `adLastShownMs`) and survive restarts.
+- A 2 second pause separates the action from the ad. After it everything is checked again: ads on, app in front (lifecycle resumed), gap passed, no video loading or playing (`VideoSurface.inProgress`), no sheet open (`SheetTracker.open`), no review request in the last 60 seconds. If anything says no the ad stays pending for the next action.
+- Counted actions (14 kinds): viewer closed, Saved closed, Settings closed, Saved opened from Home, a save finished on Home, an item saved in the viewer, one item shared (viewer), a selection shared (Home), a selection shared (Saved), a selection deleted in Saved, an item deleted in the Saved viewer, a video played to its end, temporary files cleared, and swiping in the viewer. Swiping counts but never shows the ad.
+- Never counted: launch, return, leaving the app, errors, cancelled actions, refreshes, tab or source switches, selection changes, Settings changes, opening pages.
+- Not done: the privacy page was left unchanged on the owner's instruction; the tally is stored only on the phone.
