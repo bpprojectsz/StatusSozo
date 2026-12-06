@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:statussozo/core/contracts/consent_service.dart';
+import 'package:statussozo/core/models/app_settings.dart';
 import 'package:statussozo/core/models/saved_item.dart';
 import 'package:statussozo/core/models/status_item.dart';
 import 'package:statussozo/design/design.dart';
