@@ -65,16 +65,21 @@ abstract final class AppConfig {
   // Interstitial rules.
   // One tally for the whole app: every counted action adds one. At this many
   // an ad becomes pending, and it shows on the first action that may show it
-  // once the gap since the last ad has passed.
-  static const int actionsPerInterstitial = 7;
+  // once the gap since the last ad has passed. At 1, every counted action makes
+  // an ad pending, so the gap is what spaces the ads.
+  static const int actionsPerInterstitial = 1;
   static const Duration interstitialMinGap = Duration(minutes: 7);
 
   /// A short pause between the action and the ad, so the result is seen first.
-  static const Duration interstitialHold = Duration(seconds: 2);
+  static const Duration interstitialHold = Duration(seconds: 3);
 
   /// After an attempt that showed nothing (offline, no ad ready), the next
-  /// attempt waits at least this long.
-  static const Duration interstitialRetryAfterFailure = Duration(seconds: 60);
+  /// attempt comes this long after, and again every this long.
+  static const Duration interstitialRetryAfterFailure = Duration(seconds: 30);
+
+  /// Failed attempts in a row before the automatic retries stop. A later
+  /// counted action starts a new series.
+  static const int interstitialMaxTries = 5;
 
   /// No interstitial this soon after a review request.
   static const Duration interstitialAfterReview = Duration(seconds: 60);
@@ -82,7 +87,7 @@ abstract final class AppConfig {
   // Review prompt: the first request comes after this many saved items on this
   // many different days. After that only the wait counts: 30 days after the
   // first request, 90 after the second, 180 after every later one. Never within
-  // 10 minutes of an interstitial. The system decides whether it shows.
+  // 5 minutes of an interstitial. The system decides whether it shows.
   static const int reviewMinSaves = 10;
   static const int reviewMinDays = 3;
   static const List<Duration> reviewCooldowns = <Duration>[
@@ -90,7 +95,7 @@ abstract final class AppConfig {
     Duration(days: 90),
     Duration(days: 180),
   ];
-  static const Duration reviewQuietAfterInterstitial = Duration(minutes: 10);
+  static const Duration reviewQuietAfterInterstitial = Duration(minutes: 5);
 
   /// How often Home silently re-reads the status folder while it is showing.
   static const Duration autoRefreshInterval = Duration(seconds: 4);

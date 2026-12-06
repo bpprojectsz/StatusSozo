@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:statussozo/core/contracts/consent_service.dart';
-import 'package:statussozo/core/models/app_settings.dart';
 import 'package:statussozo/core/models/saved_item.dart';
 import 'package:statussozo/core/models/status_item.dart';
 import 'package:statussozo/design/design.dart';
@@ -141,17 +140,9 @@ void main() {
   });
 
   group('interstitials', () {
-    /// One action short of the target, so the next counted action is the seventh.
-    Future<void> arm(WidgetTester tester) => rig.run(
-      tester,
-      () => rig.services.settings.update(
-        (AppSettings s) => s.copyWith(adTally: 6),
-      ),
-    );
-
-    /// Lets the two second pause pass and the ad run.
+    /// Lets the three second pause pass and the ad run.
     Future<void> afterPause(WidgetTester tester) async {
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 4));
       await tester.pump();
     }
 
@@ -170,22 +161,22 @@ void main() {
       await tester.pump();
     }
 
-    testScreen('the seventh counted action shows one, after a pause', (
+    testScreen('the first counted action shows an ad after a 3 second pause', (
       WidgetTester tester,
     ) async {
       await rig.primeIn(tester);
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(tester, const HomeScreen());
       await selectAndSave(tester, 3);
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 2500));
       expect(rig.adService.showCalls, 0);
-      await afterPause(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
       expect(rig.adService.showCalls, 1);
       expect(tally(), 0);
     });
 
-    testScreen('a save of one item counts as one action', (
+    testScreen('a save of one item is one action and shows one ad', (
       WidgetTester tester,
     ) async {
       await rig.primeIn(tester);
@@ -193,11 +184,10 @@ void main() {
       await pumpScreen(tester, const HomeScreen());
       await selectAndSave(tester, 1);
       await afterPause(tester);
-      expect(tally(), 1);
-      expect(rig.adService.showCalls, 0);
+      expect(rig.adService.showCalls, 1);
     });
 
-    testScreen('a batch of three is still one action', (
+    testScreen('a batch of three shows one ad, not three', (
       WidgetTester tester,
     ) async {
       await rig.primeIn(tester);
@@ -205,7 +195,23 @@ void main() {
       await pumpScreen(tester, const HomeScreen());
       await selectAndSave(tester, 3);
       await afterPause(tester);
-      expect(tally(), 1);
+      expect(rig.adService.showCalls, 1);
+    });
+
+    testScreen('a second action inside the seven minutes shows nothing', (
+      WidgetTester tester,
+    ) async {
+      await rig.primeIn(tester);
+      await enableAds(tester);
+      await pumpScreen(tester, const HomeScreen());
+      await selectAndSave(tester, 1);
+      await afterPause(tester);
+      expect(rig.adService.showCalls, 1);
+      await tester.tap(find.byType(NavIconButton).at(2));
+      await tester.pumpAndSettle();
+      await afterPause(tester);
+      expect(rig.adService.showCalls, 1);
+      expect(rig.services.settings.settings.adPending, isTrue);
     });
 
     testScreen('with ads off nothing is counted and nothing shows', (
@@ -216,18 +222,16 @@ void main() {
         privacyOptionsRequired: false,
       );
       await rig.primeIn(tester);
-      await arm(tester);
       await pumpScreen(tester, const HomeScreen());
       await selectAndSave(tester, 2);
       await afterPause(tester);
-      expect(tally(), 6);
+      expect(tally(), 0);
       expect(rig.adService.showCalls, 0);
     });
 
     testScreen('opening Saved from Home counts', (WidgetTester tester) async {
       await rig.primeIn(tester);
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(tester, const HomeScreen());
       await tester.tap(find.byType(NavIconButton).at(2));
       await tester.pumpAndSettle();
@@ -237,7 +241,6 @@ void main() {
 
     testScreen('leaving Saved counts', (WidgetTester tester) async {
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(
         tester,
         _launcher(() => const SavedScreen()),
@@ -253,7 +256,6 @@ void main() {
 
     testScreen('leaving Settings counts', (WidgetTester tester) async {
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(
         tester,
         _launcher(() => const SettingsScreen()),
@@ -270,7 +272,6 @@ void main() {
     testScreen('clearing temporary files counts', (WidgetTester tester) async {
       rig.share.cacheBytes = 4 * 1024 * 1024;
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(tester, const SettingsScreen());
       await tester.tap(find.text('Clear'));
       await tester.pump();
@@ -286,7 +287,6 @@ void main() {
         savedItem('b.jpg', savedAtMs: 2),
       ]);
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(tester, const SavedScreen());
       await tester.longPress(find.byType(StatusTile).first);
       await tester.pump();
@@ -304,7 +304,6 @@ void main() {
       WidgetTester tester,
     ) async {
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(
         tester,
         _launcher(
@@ -335,7 +334,6 @@ void main() {
       ];
       rig.saved.items.addAll(saved);
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(
         tester,
         _launcher(
@@ -360,7 +358,6 @@ void main() {
 
     testScreen('closing the viewer counts', (WidgetTester tester) async {
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(
         tester,
         _launcher(
@@ -384,7 +381,6 @@ void main() {
       WidgetTester tester,
     ) async {
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(
         tester,
         _launcher(
@@ -404,7 +400,7 @@ void main() {
       await tester.drag(find.byType(PageView), const Offset(-400, 0));
       await tester.pumpAndSettle();
       await afterPause(tester);
-      expect(tally(), 7);
+      expect(tally(), 1);
       expect(rig.services.settings.settings.adPending, isTrue);
       expect(rig.adService.showCalls, 0);
       // Closing the viewer is an action that may show the waiting ad.
@@ -419,7 +415,6 @@ void main() {
     ) async {
       await rig.primeIn(tester);
       await enableAds(tester);
-      await arm(tester);
       await pumpScreen(tester, const HomeScreen());
       await selectAndSave(tester, 2);
       // Open a sheet during the pause.

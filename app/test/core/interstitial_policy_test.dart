@@ -7,116 +7,88 @@ void main() {
   const int minute = 60 * 1000;
   const int start = 1000000000000;
 
-  /// Counts [n] firing actions one after the other and returns the last state.
-  AdDecision count(
-    int n, {
-    InterstitialState state = const InterstitialState(),
+  AdDecision act(
+    AdAction action,
+    InterstitialState state, {
     int nowMs = start,
-    AdAction action = AdAction.viewerClosed,
     int? lastFailedMs,
-  }) {
-    AdDecision decision = AdDecision(state: state, attempt: false);
-    for (int i = 0; i < n; i++) {
-      decision = policy.onAction(
-        action,
-        decision.state,
-        nowMs: nowMs,
-        lastFailedMs: lastFailedMs,
-      );
-    }
-    return decision;
-  }
+  }) => policy.onAction(
+    action,
+    state,
+    nowMs: nowMs,
+    lastFailedMs: lastFailedMs,
+  );
 
-  test('the settings are seven actions, seven minutes, a two second pause', () {
-    expect(AppConfig.actionsPerInterstitial, 7);
+  test('the settings: one action, seven minutes, a 3 second pause, 30 second retries, 5 tries', () {
+    expect(AppConfig.actionsPerInterstitial, 1);
     expect(AppConfig.interstitialMinGap, const Duration(minutes: 7));
-    expect(AppConfig.interstitialHold, const Duration(seconds: 2));
-    expect(AppConfig.interstitialRetryAfterFailure, const Duration(seconds: 60));
-    expect(policy.actionsPerAd, 7);
+    expect(AppConfig.interstitialHold, const Duration(seconds: 3));
+    expect(AppConfig.interstitialRetryAfterFailure, const Duration(seconds: 30));
+    expect(AppConfig.interstitialMaxTries, 5);
+    expect(AppConfig.reviewQuietAfterInterstitial, const Duration(minutes: 5));
+    expect(AppConfig.interstitialAfterReview, const Duration(seconds: 60));
+    expect(policy.actionsPerAd, 1);
     expect(policy.minGap, const Duration(minutes: 7));
+    expect(policy.hold, const Duration(seconds: 3));
+    expect(policy.retryAfterFailure, const Duration(seconds: 30));
+    expect(policy.maxTries, 5);
   });
 
   group('one tally for the whole app', () {
-    test('every counted action adds one, whatever its kind', () {
-      InterstitialState state = const InterstitialState();
-      int expected = 0;
-      for (final AdAction action in AdAction.values.take(6)) {
-        state = policy.onAction(action, state, nowMs: start).state;
-        expected++;
-        expect(state.tally, expected, reason: action.name);
+    test('the first counted action makes the ad pending and fires it', () {
+      for (final AdAction action in AdAction.values.where((AdAction a) => a.mayShowAd)) {
+        final AdDecision d = act(action, const InterstitialState());
+        expect(d.state.tally, 1, reason: action.name);
+        expect(d.state.pending, isTrue, reason: action.name);
+        expect(d.attempt, isTrue, reason: action.name);
       }
+    });
+
+    test('a larger target still counts every action once, whatever its kind', () {
+      const InterstitialPolicy three = InterstitialPolicy(actionsPerAd: 3);
+      InterstitialState state = const InterstitialState();
+      for (final AdAction action in AdAction.values.take(2)) {
+        state = three.onAction(action, state, nowMs: start).state;
+      }
+      expect(state.tally, 2);
       expect(state.pending, isFalse);
-    });
-
-    test('there is no per-action rule: six of one kind are just six', () {
-      final AdDecision d = count(6, action: AdAction.viewerClosed);
-      expect(d.state.tally, 6);
-      expect(d.state.pending, isFalse);
-      expect(d.attempt, isFalse);
-    });
-
-    test('the seventh makes the ad pending', () {
-      final AdDecision d = count(7);
-      expect(d.state.tally, 7);
-      expect(d.state.pending, isTrue);
-    });
-
-    test('the seventh fires itself when the gap has already passed', () {
-      expect(count(6).attempt, isFalse);
-      expect(count(7).attempt, isTrue);
+      expect(three.onAction(AdAction.shareOne, state, nowMs: start).attempt, isTrue);
     });
   });
 
   group('pending', () {
     test('the tally stops while an ad is pending', () {
-      final AdDecision d = count(
-        10,
-        state: const InterstitialState(lastShownMs: start - 1 * minute),
-      );
-      expect(d.state.tally, 7);
-      expect(d.state.pending, isTrue);
+      InterstitialState state = policy.shown(start);
+      for (int i = 0; i < 10; i++) {
+        state = act(AdAction.viewerClosed, state, nowMs: start + 2 * minute).state;
+      }
+      expect(state.tally, 1);
+      expect(state.pending, isTrue);
     });
 
     test('inside the gap nothing fires, and the pending ad is kept', () {
       final InterstitialState shown = policy.shown(start);
-      final AdDecision d = count(
-        20,
-        state: shown,
-        nowMs: start + 3 * minute,
-      );
+      final AdDecision d = act(AdAction.viewerClosed, shown, nowMs: start + 3 * minute);
       expect(d.state.pending, isTrue);
       expect(d.attempt, isFalse);
     });
 
     test('the first counted action after the gap fires it', () {
       final InterstitialState shown = policy.shown(start);
-      AdDecision d = count(7, state: shown, nowMs: start + 3 * minute);
+      AdDecision d = act(AdAction.viewerClosed, shown, nowMs: start + 3 * minute);
       expect(d.attempt, isFalse);
-      d = policy.onAction(
-        AdAction.deleteSaved,
-        d.state,
-        nowMs: start + 7 * minute,
-      );
+      d = act(AdAction.deleteSaved, d.state, nowMs: start + 7 * minute);
       expect(d.attempt, isTrue);
     });
 
     test('the gap is exactly seven minutes', () {
       final InterstitialState shown = policy.shown(start);
-      final InterstitialState pending = InterstitialState(
-        tally: 7,
-        pending: true,
-        lastShownMs: shown.lastShownMs,
-      );
       expect(
-        policy
-            .onAction(AdAction.viewerClosed, pending, nowMs: start + 7 * minute - 1)
-            .attempt,
+        act(AdAction.viewerClosed, shown, nowMs: start + 7 * minute - 1).attempt,
         isFalse,
       );
       expect(
-        policy
-            .onAction(AdAction.viewerClosed, pending, nowMs: start + 7 * minute)
-            .attempt,
+        act(AdAction.viewerClosed, shown, nowMs: start + 7 * minute).attempt,
         isTrue,
       );
     });
@@ -134,7 +106,7 @@ void main() {
       int shown = 0;
       for (int i = 0; i < 200; i++) {
         now += 8 * minute;
-        final AdDecision d = count(7, state: state, nowMs: now);
+        final AdDecision d = act(AdAction.saveFromHome, state, nowMs: now);
         state = d.state;
         if (d.attempt) {
           shown++;
@@ -146,36 +118,20 @@ void main() {
   });
 
   group('swiping counts but never fires', () {
-    test('it adds to the tally', () {
-      final AdDecision d = count(3, action: AdAction.viewerSwipe);
-      expect(d.state.tally, 3);
-    });
-
-    test('the swipe that reaches seven makes the ad pending without firing it', () {
-      final AdDecision d = count(
-        1,
-        state: const InterstitialState(tally: 6),
-        action: AdAction.viewerSwipe,
-      );
+    test('it makes the ad pending without firing it', () {
+      final AdDecision d = act(AdAction.viewerSwipe, const InterstitialState());
       expect(d.state.pending, isTrue);
       expect(d.attempt, isFalse);
     });
 
     test('a pending ad waits through swipes and fires on the next other action', () {
-      InterstitialState state = const InterstitialState(tally: 7, pending: true);
+      InterstitialState state = const InterstitialState(tally: 1, pending: true);
       for (int i = 0; i < 10; i++) {
-        final AdDecision d = policy.onAction(
-          AdAction.viewerSwipe,
-          state,
-          nowMs: start,
-        );
+        final AdDecision d = act(AdAction.viewerSwipe, state);
         expect(d.attempt, isFalse);
         state = d.state;
       }
-      expect(
-        policy.onAction(AdAction.videoEnded, state, nowMs: start).attempt,
-        isTrue,
-      );
+      expect(act(AdAction.videoEnded, state).attempt, isTrue);
     });
 
     test('only swiping is excluded', () {
@@ -186,28 +142,21 @@ void main() {
   });
 
   group('a failed attempt', () {
-    const InterstitialState pending = InterstitialState(
-      tally: 7,
-      pending: true,
-    );
+    const InterstitialState pending = InterstitialState(tally: 1, pending: true);
 
-    test('waits sixty seconds before the next one', () {
+    test('waits thirty seconds before the next one', () {
       expect(
-        policy
-            .onAction(AdAction.viewerClosed, pending, nowMs: start + 59 * 1000, lastFailedMs: start)
-            .attempt,
+        act(AdAction.viewerClosed, pending, nowMs: start + 29 * 1000, lastFailedMs: start).attempt,
         isFalse,
       );
       expect(
-        policy
-            .onAction(AdAction.viewerClosed, pending, nowMs: start + 60 * 1000, lastFailedMs: start)
-            .attempt,
+        act(AdAction.viewerClosed, pending, nowMs: start + 30 * 1000, lastFailedMs: start).attempt,
         isTrue,
       );
     });
 
     test('keeps the ad pending and the tally where it was', () {
-      final AdDecision d = policy.onAction(
+      final AdDecision d = act(
         AdAction.viewerClosed,
         pending,
         nowMs: start + 1000,

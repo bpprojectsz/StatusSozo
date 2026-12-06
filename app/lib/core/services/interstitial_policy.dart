@@ -107,12 +107,16 @@ class InterstitialPolicy {
     this.actionsPerAd = AppConfig.actionsPerInterstitial,
     this.minGap = AppConfig.interstitialMinGap,
     this.retryAfterFailure = AppConfig.interstitialRetryAfterFailure,
+    this.maxTries = AppConfig.interstitialMaxTries,
     this.hold = AppConfig.interstitialHold,
   });
 
   final int actionsPerAd;
   final Duration minGap;
   final Duration retryAfterFailure;
+
+  /// Failed attempts in a row before the automatic retries stop.
+  final int maxTries;
 
   /// The pause between the action and the ad.
   final Duration hold;

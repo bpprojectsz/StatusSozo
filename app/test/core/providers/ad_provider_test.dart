@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:statussozo/core/app_config.dart';
 import 'package:statussozo/core/contracts/consent_service.dart';
 import 'package:statussozo/core/providers/ad_provider.dart';
 import 'package:statussozo/core/providers/settings_provider.dart';
@@ -20,7 +21,11 @@ void main() {
   bool holdOpensAtOnce = true;
   final List<Completer<void>> holds = <Completer<void>>[];
 
+  /// How long each pause or retry delay was asked to be.
+  final List<Duration> asked = <Duration>[];
+
   Future<void> hold(Duration pause) {
+    asked.add(pause);
     if (holdOpensAtOnce) {
       return Future<void>.value();
     }
@@ -47,6 +52,7 @@ void main() {
     clock = DateTime(2026, 11, 3, 12);
     holdOpensAtOnce = true;
     holds.clear();
+    asked.clear();
     provider = build();
   });
   tearDown(() {
@@ -227,17 +233,25 @@ void main() {
       await pumpEventQueue();
     }
 
-    Future<void> countUp(int n, [AdAction action = AdAction.viewerClosed]) async {
-      for (int i = 0; i < n; i++) {
-        await act(action);
-      }
+    /// Opens the oldest waiting pause or retry delay.
+    Future<void> openNextHold() async {
+      holds.removeAt(0).complete();
+      await pumpEventQueue();
     }
 
     int tally() => settings.settings.adTally;
     bool pending() => settings.settings.adPending;
 
+    test('the settings in force are 1 action, 3 second pause, 30 second retries', () {
+      expect(AppConfig.actionsPerInterstitial, 1);
+      expect(AppConfig.interstitialHold, const Duration(seconds: 3));
+      expect(AppConfig.interstitialRetryAfterFailure, const Duration(seconds: 30));
+      expect(AppConfig.interstitialMaxTries, 5);
+    });
+
     test('nothing is counted before ads are ready', () async {
-      await countUp(10);
+      await act();
+      await act();
       expect(tally(), 0);
       expect(ads.showCalls, 0);
     });
@@ -248,30 +262,21 @@ void main() {
         privacyOptionsRequired: false,
       );
       await provider.start();
-      await countUp(10);
+      await act();
       expect(tally(), 0);
       expect(ads.showCalls, 0);
     });
 
-    test('six actions count and show nothing', () async {
+    test('the first action shows an ad after the 3 second pause, and resets', () async {
       await provider.start();
-      await countUp(6);
-      expect(tally(), 6);
-      expect(pending(), isFalse);
-      expect(ads.showCalls, 0);
-    });
-
-    test('the seventh shows an ad after the pause, and resets the tally', () async {
-      await provider.start();
-      await countUp(6);
       holdOpensAtOnce = false;
       await act();
       expect(pending(), isTrue);
-      expect(tally(), 7);
+      expect(tally(), 1);
+      expect(asked, <Duration>[const Duration(seconds: 3)]);
       // The pause has not ended: nothing yet.
       expect(ads.showCalls, 0);
-      holds.single.complete();
-      await pumpEventQueue();
+      await openNextHold();
       expect(ads.showCalls, 1);
       expect(tally(), 0);
       expect(pending(), isFalse);
@@ -279,37 +284,37 @@ void main() {
       expect(provider.lastInterstitialAt, clock);
     });
 
-    test('two actions during one pause make one attempt', () async {
+    test('several actions during one pause make one attempt', () async {
       await provider.start();
-      await countUp(6);
       holdOpensAtOnce = false;
       await act();
       await act();
       await act();
       expect(holds, hasLength(1));
-      holds.single.complete();
-      await pumpEventQueue();
+      await openNextHold();
       expect(ads.showCalls, 1);
     });
 
     test('inside the gap the ad stays pending and the tally stops', () async {
       await provider.start();
-      await countUp(7);
+      await act();
       expect(ads.showCalls, 1);
       clock = clock.add(const Duration(minutes: 5));
-      await countUp(12);
+      for (int i = 0; i < 12; i++) {
+        await act();
+      }
       expect(ads.showCalls, 1);
       expect(pending(), isTrue);
-      expect(tally(), 7);
+      expect(tally(), 1);
     });
 
-    test('the first action after the gap shows the pending ad', () async {
+    test('the first action after the seven minutes shows the pending ad', () async {
       await provider.start();
-      await countUp(7);
-      clock = clock.add(const Duration(minutes: 5));
-      await countUp(8);
+      await act();
+      clock = clock.add(const Duration(minutes: 6, seconds: 59));
+      await act(AdAction.shareOne);
       expect(ads.showCalls, 1);
-      clock = clock.add(const Duration(minutes: 2));
+      clock = clock.add(const Duration(seconds: 1));
       await act(AdAction.deleteSaved);
       expect(ads.showCalls, 2);
       expect(pending(), isFalse);
@@ -318,8 +323,9 @@ void main() {
 
     test('swiping counts and never shows the ad', () async {
       await provider.start();
-      await countUp(7, AdAction.viewerSwipe);
-      expect(tally(), 7);
+      await act(AdAction.viewerSwipe);
+      await act(AdAction.viewerSwipe);
+      expect(tally(), 1);
       expect(pending(), isTrue);
       expect(ads.showCalls, 0);
       await act(AdAction.videoEnded);
@@ -330,48 +336,112 @@ void main() {
       await provider.start();
       for (int i = 0; i < 40; i++) {
         clock = clock.add(const Duration(minutes: 8));
-        await countUp(7);
+        await act();
         expect(ads.showCalls, i + 1, reason: 'ad ${i + 1}');
       }
     });
 
-    test('with no ad loaded it asks for one and waits a minute before trying again', () async {
-      ads.loadMakesReady = false;
-      await provider.start();
-      final int loadsAtStart = ads.loadCalls;
-      await countUp(7);
-      expect(ads.showCalls, 0);
-      expect(ads.loadCalls, greaterThan(loadsAtStart));
-      expect(pending(), isTrue);
-      final int loadsAfterFail = ads.loadCalls;
-      clock = clock.add(const Duration(seconds: 30));
-      await act();
-      expect(ads.loadCalls, loadsAfterFail);
-      clock = clock.add(const Duration(seconds: 31));
-      await act();
-      expect(ads.loadCalls, greaterThan(loadsAfterFail));
+    group('when nothing can be shown', () {
+      test('no ad ready: it asks for one and tries again every 30 seconds, 5 tries in all', () async {
+        ads.loadMakesReady = false;
+        await provider.start();
+        holdOpensAtOnce = false;
+        final int loadsAtStart = ads.loadCalls;
+        await act();
+        expect(asked, <Duration>[const Duration(seconds: 3)]);
+        for (int i = 0; i < 4; i++) {
+          await openNextHold();
+          expect(asked.length, i + 2);
+          expect(asked.last, const Duration(seconds: 30));
+        }
+        // The fifth try has failed: no further retry is scheduled.
+        await openNextHold();
+        expect(holds, isEmpty);
+        expect(asked, hasLength(5));
+        expect(ads.loadCalls, greaterThanOrEqualTo(loadsAtStart + 5));
+        expect(ads.showCalls, 0);
+        expect(pending(), isTrue);
+      });
+
+      test('a retry that finds an ad ready shows it and ends the series', () async {
+        ads.loadMakesReady = false;
+        await provider.start();
+        holdOpensAtOnce = false;
+        await act();
+        await openNextHold();
+        expect(ads.showCalls, 0);
+        ads.loadMakesReady = true;
+        await ads.loadInterstitial();
+        await openNextHold();
+        expect(ads.showCalls, 1);
+        expect(pending(), isFalse);
+        expect(holds, isEmpty);
+      });
+
+      test('an ad that fails to show is retried the same way', () async {
+        await provider.start();
+        ads.showResult = false;
+        holdOpensAtOnce = false;
+        await act();
+        await openNextHold();
+        expect(ads.showCalls, 1);
+        for (int i = 0; i < 4; i++) {
+          await openNextHold();
+        }
+        expect(ads.showCalls, 5);
+        expect(holds, isEmpty);
+        expect(pending(), isTrue);
+        expect(provider.lastInterstitialAt, isNull);
+      });
+
+      test('after the tries run out a later action starts a new series, not before 30 seconds', () async {
+        ads.loadMakesReady = false;
+        await provider.start();
+        holdOpensAtOnce = false;
+        await act();
+        for (int i = 0; i < 5; i++) {
+          await openNextHold();
+        }
+        expect(holds, isEmpty);
+        asked.clear();
+        clock = clock.add(const Duration(seconds: 10));
+        await act();
+        expect(holds, isEmpty, reason: 'too soon after the last failure');
+        clock = clock.add(const Duration(seconds: 25));
+        await act();
+        expect(asked, <Duration>[const Duration(seconds: 3)]);
+        expect(holds, hasLength(1));
+      });
+
+      test('a guard that says no is not a failed try', () async {
+        await provider.start();
+        bool videoPlaying = true;
+        provider.interruptionGuards.add(() => !videoPlaying);
+        holdOpensAtOnce = false;
+        await act();
+        await openNextHold();
+        expect(ads.showCalls, 0);
+        expect(holds, isEmpty, reason: 'no retry is scheduled for a guard');
+        expect(pending(), isTrue);
+        videoPlaying = false;
+        holdOpensAtOnce = true;
+        await act();
+        expect(ads.showCalls, 1);
+      });
     });
 
-    test('an ad that fails to show keeps everything pending', () async {
+    test('the pending ad and the last time survive a restart', () async {
       await provider.start();
-      ads.showResult = false;
-      await countUp(7);
-      expect(ads.showCalls, 1);
-      expect(pending(), isTrue);
-      expect(tally(), 7);
-      expect(provider.lastInterstitialAt, isNull);
-      // Not again within a minute.
-      ads.loadMakesReady = true;
       await act();
       expect(ads.showCalls, 1);
-    });
-
-    test('the tally survives a restart', () async {
-      await provider.start();
-      await countUp(5);
+      clock = clock.add(const Duration(minutes: 1));
+      await act();
+      expect(pending(), isTrue);
       provider.dispose();
       final SettingsProvider again = SettingsProvider(store);
       await again.load();
+      expect(again.settings.adPending, isTrue);
+      expect(again.settings.adLastShownMs, isNotNull);
       provider = AdProvider(
         ads: ads,
         consent: consent,
@@ -381,49 +451,23 @@ void main() {
         delay: hold,
       );
       await provider.start();
-      await countUp(2);
-      expect(ads.showCalls, 1);
-      again.dispose();
-    });
-
-    test('a pending ad and the last time survive a restart', () async {
-      await provider.start();
-      await countUp(7);
-      expect(ads.showCalls, 1);
-      clock = clock.add(const Duration(minutes: 1));
-      await countUp(9);
-      expect(pending(), isTrue);
-      provider.dispose();
-      final SettingsProvider again = SettingsProvider(store);
-      await again.load();
-      expect(again.settings.adPending, isTrue);
-      expect(again.settings.adLastShownMs, isNotNull);
-      again.dispose();
-      provider = build();
-    });
-
-    test('a guard that says no keeps the ad pending until the next action', () async {
-      await provider.start();
-      bool videoPlaying = true;
-      provider.interruptionGuards.add(() => !videoPlaying);
-      await countUp(7);
-      expect(ads.showCalls, 0);
-      expect(pending(), isTrue);
-      videoPlaying = false;
+      // Inside the gap after the restart: nothing.
       await act();
       expect(ads.showCalls, 1);
+      clock = clock.add(const Duration(minutes: 7));
+      await act();
+      expect(ads.showCalls, 2);
+      again.dispose();
     });
 
     test('guards are checked after the pause, not before', () async {
       await provider.start();
-      await countUp(6);
       bool sheetOpen = false;
       provider.interruptionGuards.add(() => !sheetOpen);
       holdOpensAtOnce = false;
       await act();
       sheetOpen = true;
-      holds.single.complete();
-      await pumpEventQueue();
+      await openNextHold();
       expect(ads.showCalls, 0);
       expect(pending(), isTrue);
     });
@@ -431,7 +475,7 @@ void main() {
     test('never while the app is not in front', () async {
       await provider.start();
       provider.setForeground(foreground: false);
-      await countUp(7);
+      await act();
       expect(ads.showCalls, 0);
       provider.setForeground(foreground: true);
       await act();
@@ -441,7 +485,7 @@ void main() {
     test('loads the next interstitial after one is shown', () async {
       await provider.start();
       final int before = ads.loadCalls;
-      await countUp(7);
+      await act();
       expect(ads.loadCalls, greaterThan(before));
     });
   });

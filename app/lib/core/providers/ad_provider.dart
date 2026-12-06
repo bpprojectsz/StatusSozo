@@ -85,6 +85,9 @@ class AdProvider extends ValueNotifier<AdProviderState> {
   bool _attemptScheduled = false;
   int? _lastFailedMs;
 
+  /// Failed attempts in the current series (no ad ready, or the show failed).
+  int _failedTries = 0;
+
   /// Checks that must all say yes at the moment an ad would appear: no video
   /// in progress, no sheet or dialog open, no review request just made. If one
   /// says no, the ad stays pending and waits for the next action.
@@ -231,21 +234,36 @@ class AdProvider extends ValueNotifier<AdProviderState> {
       unawaited(_save(decision.state));
     }
     if (decision.attempt) {
-      _scheduleAttempt();
+      if (!_attemptScheduled) {
+        // An action starts a new series of tries.
+        _failedTries = 0;
+      }
+      _scheduleAttempt(_policy.hold);
     }
   }
 
-  void _scheduleAttempt() {
+  void _scheduleAttempt(Duration pause) {
     if (_attemptScheduled) {
       return;
     }
     _attemptScheduled = true;
     unawaited(
-      _delay(_policy.hold).then((void _) async {
+      _delay(pause).then((void _) async {
         _attemptScheduled = false;
         await _attempt();
       }),
     );
+  }
+
+  /// An attempt that showed nothing. The next one comes after the retry delay,
+  /// and again each time, until the tries run out. Then the ad simply stays
+  /// pending until a later action starts a new series.
+  void _failedTry() {
+    _lastFailedMs = _now().millisecondsSinceEpoch;
+    _failedTries++;
+    if (_failedTries < _policy.maxTries) {
+      _scheduleAttempt(_policy.retryAfterFailure);
+    }
   }
 
   /// Everything is checked again after the pause, because the person may have
@@ -265,9 +283,9 @@ class AdProvider extends ValueNotifier<AdProviderState> {
       }
     }
     if (!_ads.interstitialReady.value) {
-      // Nothing to show yet: load one, and do not try again for a minute.
-      _lastFailedMs = nowMs;
+      // Nothing to show yet: ask for one, and try again after the retry delay.
       unawaited(_ads.loadInterstitial());
+      _failedTry();
       return;
     }
     _showing = true;
@@ -275,13 +293,14 @@ class AdProvider extends ValueNotifier<AdProviderState> {
       final bool shown = await _ads.showInterstitial();
       if (shown) {
         _lastFailedMs = null;
+        _failedTries = 0;
         _lastInterstitialAt = _now();
         unawaited(_save(_policy.shown(_now().millisecondsSinceEpoch)));
       } else {
-        _lastFailedMs = _now().millisecondsSinceEpoch;
+        _failedTry();
       }
     } on Object {
-      _lastFailedMs = _now().millisecondsSinceEpoch;
+      _failedTry();
     } finally {
       _showing = false;
       unawaited(_ads.loadInterstitial());
