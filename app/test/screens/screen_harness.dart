@@ -1,3 +1,4 @@
+import 'dart:async';
 // Test helper: a full app shell (theme, localisation, AppScope, ToastHost)
 // around a screen, built on the shared fakes.
 import 'package:flutter/material.dart';
@@ -30,7 +31,8 @@ class Rig {
     required this.adService,
     required this.consent,
     required this.services,
-  });
+    required _AdTiming adTiming,
+  }) : _adTiming = adTiming;
 
   /// [store] lets a second rig start from what an earlier one saved, which is
   /// how a restart is simulated.
@@ -45,7 +47,9 @@ class Rig {
     final FakeVideoSessionFactory video = FakeVideoSessionFactory();
     final FakeAdService adService = FakeAdService();
     final FakeConsentService consent = FakeConsentService();
+    final _AdTiming timing = _AdTiming();
     return Rig._(
+      adTiming: timing,
       status: status,
       saved: saved,
       store: settingsStore,
@@ -67,6 +71,7 @@ class Rig {
         videoFactory: video,
         adService: adService,
         consent: consent,
+        adDelay: timing.delay,
       ),
     );
   }
@@ -80,6 +85,12 @@ class Rig {
   final FakeHapticsService haptics;
   final FakeAdService adService;
   final FakeConsentService consent;
+  final _AdTiming _adTiming;
+
+  /// By default the pause before a full-screen ad never ends, so a test that
+  /// merely navigates is not left with a running timer. The ad tests turn real
+  /// timing on and pump past it.
+  set realAdTiming(bool value) => _adTiming.real = value;
   final FakeVideoSessionFactory video;
   final AppServices services;
 
@@ -218,4 +229,12 @@ class PlatformRecorder {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null);
   }
+}
+
+/// The pause and retry delays of the full-screen ad rules, in tests.
+class _AdTiming {
+  bool real = false;
+
+  Future<void> delay(Duration pause) =>
+      real ? Future<void>.delayed(pause) : Completer<void>().future;
 }

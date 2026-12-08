@@ -141,6 +141,8 @@ void main() {
   });
 
   group('interstitials', () {
+    setUp(() => rig.realAdTiming = true);
+
     /// Lets the three second pause pass and the ad run.
     Future<void> afterPause(WidgetTester tester) async {
       await tester.pump(const Duration(seconds: 4));
@@ -208,7 +210,7 @@ void main() {
       await selectAndSave(tester, 1);
       await afterPause(tester);
       expect(rig.adService.showCalls, 1);
-      await tester.tap(find.byType(NavIconButton).at(2));
+      await tester.tap(_savedChip());
       await tester.pumpAndSettle();
       await afterPause(tester);
       expect(rig.adService.showCalls, 1);
@@ -234,7 +236,7 @@ void main() {
       await rig.primeIn(tester);
       await enableAds(tester);
       await pumpScreen(tester, const HomeScreen());
-      await tester.tap(find.byType(NavIconButton).at(2));
+      await tester.tap(_savedChip());
       await tester.pumpAndSettle();
       await afterPause(tester);
       expect(rig.adService.showCalls, 1);
@@ -472,3 +474,8 @@ void main() {
     });
   });
 }
+
+/// The Saved chip in the Home header.
+Finder _savedChip() => find.byWidgetPredicate(
+  (Widget w) => w is NavIconButton && w.semanticLabel == 'Saved',
+);

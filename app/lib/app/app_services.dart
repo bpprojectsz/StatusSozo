@@ -115,6 +115,7 @@ class AppServices {
     ConsentService? consent,
     ReviewService? reviewService,
     StorageSpace? storageSpace,
+    Future<void> Function(Duration pause)? adDelay,
     DateTime Function()? now,
   }) => _assemble(
     statusRepository: statusRepository,
@@ -130,6 +131,7 @@ class AppServices {
     consent: consent ?? DisabledConsentService(),
     reviewService: reviewService ?? DisabledReviewService(),
     storageSpace: storageSpace,
+    adDelay: adDelay,
     now: now,
   );
 
@@ -147,6 +149,7 @@ class AppServices {
     required ConsentService consent,
     required ReviewService reviewService,
     StorageSpace? storageSpace,
+    Future<void> Function(Duration pause)? adDelay,
     DateTime Function()? now,
   }) {
     final SettingsProvider settings = SettingsProvider(settingsStore);
@@ -178,6 +181,7 @@ class AppServices {
       policy: const InterstitialPolicy(),
       settings: settings,
       now: now,
+      delay: adDelay,
     );
     final DateTime Function() clock = now ?? DateTime.now;
     final ReviewProvider review = ReviewProvider(
