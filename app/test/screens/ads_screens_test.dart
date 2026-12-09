@@ -208,11 +208,16 @@ void main() {
       await enableAds(tester);
       await pumpScreen(tester, const HomeScreen());
       await selectAndSave(tester, 1);
+      printOnFailure('after save: ${rig.services.settings.settings.toJson()}');
       await afterPause(tester);
+      printOnFailure('after first pause: ${rig.services.settings.settings.toJson()}');
       expect(rig.adService.showCalls, 1);
       await tester.tap(_savedChip());
+      printOnFailure('right after chip tap: ${rig.services.settings.settings.toJson()}');
       await tester.pumpAndSettle();
+      printOnFailure('after settle: ${rig.services.settings.settings.toJson()}');
       await afterPause(tester);
+      printOnFailure('after second pause: ${rig.services.settings.settings.toJson()}');
       expect(rig.adService.showCalls, 1);
       expect(rig.services.settings.settings.adPending, isTrue);
     });
