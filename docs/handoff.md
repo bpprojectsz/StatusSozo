@@ -172,3 +172,14 @@ Play account type and creation date; AdMob publisher ID; his "build" go-ahead; r
 - Counted actions (14 kinds): viewer closed, Saved closed, Settings closed, Saved opened from Home, a save finished on Home, an item saved in the viewer, one item shared (viewer), a selection shared (Home), a selection shared (Saved), a selection deleted in Saved, an item deleted in the Saved viewer, a video played to its end, temporary files cleared, and swiping in the viewer. Swiping counts but never shows the ad.
 - Never counted: launch, return, leaving the app, errors, cancelled actions, refreshes, tab or source switches, selection changes, Settings changes, opening pages.
 - Not done: the privacy page was left unchanged on the owner's instruction; the tally is stored only on the phone.
+
+
+## b22c: full-screen ad settings as of 49c816d (replaces the numbers in b22)
+- Target: 1 counted action. Every counted action makes an ad pending, so the gap spaces the ads. The tally is still one app-wide tally and stops while an ad is pending; it resets only when an ad shows.
+- Gap between ads: 7 minutes. Daily limit: none.
+- Pause between the action and the ad: 3 seconds, then everything is checked again (app in front, ads on and consent given, no video loading or playing, no sheet or dialog open, no review request in the last 60 seconds, gap passed).
+- Failed attempt (no ad ready, or the show failed): the next attempt comes 30 seconds later, and again every 30 seconds, up to 5 tries in a row. A check that says no (a video is playing, a sheet is open) is not a failed try and schedules no retry. After 5 failed tries the ad stays pending; a later counted action starts a new series if 30 seconds have passed since the last failure.
+- Review prompt: no review request within 5 minutes after an ad (was 10); no ad within 60 seconds after a review request.
+- Saved on the phone: tally, pending flag, last-shown time.
+- Fires on: the first counted action itself if the gap has passed, otherwise the first action that may show an ad after the gap. Swiping in the viewer counts but never fires.
+- Test rig: `Rig.realAdTiming` (off by default) controls the real pause; only the ad tests turn it on.
