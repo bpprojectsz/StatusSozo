@@ -4,7 +4,7 @@ Read this first, then `docs/decisions.md`, then `docs/blueprint.md`. **Update th
 
 ## 1. State in one paragraph
 
-Stage 1 and Stage 2 of the specification are built and green: `main` passes `flutter analyze` (0 issues), the forbidden-pattern gate, and **1251 tests** (at 49c816d; docs-only 1573ce5 was not run). Android 13 and 14 emulators ran the app (launch, folder picker, 12 photos and 2 videos listed, viewer, save into `Pictures/StatusSozo`, relaunch persistence, ads banner, seven languages). **Done: A1 to A6, B1 to B3, C1 to C3, D1 to D5 (last green 2947663, 1168 tests). A7 (back-translation audit of all 11 languages, by hand, records in docs/audit/) is done; the picker check passed 45 of 45 on API 33 and 34 at a7e4133. A8 was folded into the same pass (instruction strings read for clarity). Only the owner's test build and device checks remain.** A4 and A6 are proven on emulators (API 33 and 34, Google DocumentsUI): the App languages screen lists all 11 languages, and every Access-screen step matches Android's own picker wording in all 11 languages. Not proven on a device: system-language resolution (adb system-locale switching drops the connection; it is covered by widget tests only), and other makers' pickers (Samsung, Xiaomi and others word things differently). The newest APK is **release-7** (built at 47a80ef, signed with the upload key); it predates the b22c ad settings, which are only in `main`. Nothing is confirmed installed on the owner's phone, so nothing from b15 onward has been verified there. The owner has said: **no APK until he writes "build".**
+Stage 1 and Stage 2 of the specification are built and green: `main` passes `flutter analyze` (0 issues), the forbidden-pattern gate, and **1251 tests** (at 49c816d; docs-only 1573ce5 was not run). Android 13 and 14 emulators ran the app (launch, folder picker, 12 photos and 2 videos listed, viewer, save into `Pictures/StatusSozo`, relaunch persistence, ads banner, seven languages). **Done: A1 to A8, B1 to B3, C1 to C3, D1 to D5, b21 (viewer, first run, All view), b22 (header chips, one ad tally) and b22c (ad settings). A7 (back-translation audit of the 10 translations, read in full by the agent, records in docs/audit/) is done; the picker check passed 45 of 45 on API 33 and 34 at a7e4133. A8 was folded into the same pass (instruction strings read for clarity). Only the owner's test build and device checks remain.** A4 and A6 are proven on emulators (API 33 and 34, Google DocumentsUI): the App languages screen lists all 11 languages, and every Access-screen step matches Android's own picker wording in all 11 languages. Not proven on a device: system-language resolution (adb system-locale switching drops the connection; it is covered by widget tests only), and other makers' pickers (Samsung, Xiaomi and others word things differently). The newest APK is **release-7** (built at 47a80ef, signed with the upload key); it predates the b22c ad settings, which are only in `main`. Nothing is confirmed installed on the owner's phone, so nothing from b15 onward has been verified there. The owner has said: **no APK until he writes "build".**
 
 ## 2. Access and identities (no secrets in this file, the repository is public)
 
@@ -59,13 +59,13 @@ Known traps: a job-level `if` cannot read `matrix` (build the matrix from the in
 
 ## 5. What exists (full detail in `docs/blueprint.md`)
 
-Screens: Access, Home, Viewer, Saved, Settings, Debug logs, Licenses, License detail, Crash fallback (9; banners on 4). Providers: settings, theme, source, locale, folder access, status list, saved library, selection x2, save, toast, ad, review. Native: Kotlin channel `statussozo/saf` (11 methods). Languages: 11. Tests: 1251 across 55 test files (59 Dart files under app/test including fakes and helpers); 122 Dart files under app/lib. Workflows: `verify`, `build_android`, `emulator`, plus the finished one-offs `bootstrap`, `brand`. Pinned: Flutter 3.29.2, Kotlin 2.2.0, AGP 8.9.1, Gradle 8.11.1, NDK 27.0.12077973. `google_mobile_ads` 6.0.0, `hugeicons` 4.4.0, `share_plus` 12.0.2, `package_info_plus` 9.0.1, `in_app_review` 2.0.12.
+Screens: Access, Home, Viewer, Saved, Settings, Debug logs, Licenses, License detail, Crash fallback (9; banners on 4). Providers: settings, theme, source, locale, folder access, status list, saved library, selection x2, save, toast, ad, review. Native: Kotlin channel `statussozo/saf` (15 methods). Languages: 11. Tests: 1251 across 55 test files (59 Dart files under app/test including fakes and helpers); 122 Dart files under app/lib. Workflows: `verify`, `build_android`, `emulator`, plus the finished one-offs `bootstrap`, `brand`. Pinned: Flutter 3.29.2, Kotlin 2.2.0, AGP 8.9.1, Gradle 8.11.1, NDK 27.0.12077973. `google_mobile_ads` 6.0.0, `hugeicons` 4.4.0, `share_plus` 12.0.2, `package_info_plus` 9.0.1, `in_app_review` 2.0.12.
 
 Newest shipped APK: **release-7** (Releases page, built at 47a80ef, signed with the upload key, Google test ad IDs, version 1.0.0+1). release-6 and test-3/4/5 also exist. release-7 does NOT contain the b22c ad settings (target 1, 3 s pause, 30 s retries, 5-minute review wait); those are in `main` from 49c816d and need a new build, which the owner must order with "build". It is not recorded that any build was installed on his phone. Never-device-tested: icon, splash, wordmark, source selector, refresh, All view, first-run flow, Terms and licenses, Debug logs, languages, ads, review row, new packages.
 
-## 6. The approved plan, not started (the owner ticked every item)
+## 6. The approved plan A to D: ALL BUILT (kept as the record of what was approved; rows that changed later say so)
 
-Suggested batch names continue the sequence: b21, b22, and so on. Report after each. The owner asked to **report after A5, A1, A2, A3, A4 before touching A6 and A7**. He did not fix the order of B, C and D: propose it at that report.
+Every item below is built and green (last verify 49c816d). The text is the original instruction, not a to-do list. Next batch names continue after b22c.
 
 ### A. Languages
 
@@ -75,16 +75,16 @@ Suggested batch names continue the sequence: b21, b22, and so on. Report after e
 | A1 (DONE) | System language on first install | Tests that set the phone's language list (`tester.platformDispatcher.localesTestValue`) with `languageCode` null: each of the 11; variants pt-BR, es-MX, zh-TW, en-GB, he-IL; an unsupported language; a list whose first entry is unsupported and second supported. Assert and document what Flutter's default resolution does. If the second preference is ignored, add a `localeListResolutionCallback` so the first supported language in the list wins, and test it |
 | A2 (DONE) | Manual choice survives restart | Start-up test: choose a language, build a new `AppServices` from the same stored settings, assert the language and direction. Also "System default" after restart |
 | A3 (DONE) | Everything in every language | Extend `test/screens/languages_test.dart` to Viewer (both modes), Licenses, License detail, all 6 sheets, every `ToastCode`, every error kind, at 1x and 2x text: no overflow, locale applied |
-| A4 (DONE) | Android 13+ App language screen | (Files and manifest done; emulator proof still open.) Add `res/xml/locales_config.xml` listing en, es, fr, de, pt, ar, hi, ja, ko, zh, he, and `android:localeConfig="@xml/locales_config"` in the manifest. Rule: the in-app choice wins; "System default" follows the system or per-app setting. Prove on the emulator (API 33 and 34) |
+| A4 (DONE) | Android 13+ App language screen | (Proven on the API 33 and 34 emulators: the App languages screen lists all 11.) Add `res/xml/locales_config.xml` listing en, es, fr, de, pt, ar, hi, ja, ko, zh, he, and `android:localeConfig="@xml/locales_config"` in the manifest. Rule: the in-app choice wins; "System default" follows the system or per-app setting. Prove on the emulator (API 33 and 34) |
 | A6 (DONE) | Picker wording | Extend the emulator job to switch the **system** language and screenshot Android's own folder picker in each language. Compare "Use this folder", "Allow", "Show hidden files" with `accessStep2` and `accessStep3` in every language and fix mismatches (biggest comprehension risk) |
-| A7 | Back-translation audit | Per language, one at a time, by you, no agents: a table of key, English, translation, back-translation, verdict for **all 156 strings**, key name and English beside every row. Output a short flagged list with corrections, apply, re-check, next language. Store reports as `docs/i18n-audit/<code>.md` and a final `SUMMARY.md` listing every change. The audit shares the author's blind spots: say so, and keep recommending a native review |
-| A8 | Comprehension pass | Same reading, rating each **instruction** string (Access steps, errors, empty states, toasts): does a first-time user know what to do? Propose and apply rewrites |
+| A7 (DONE) | Back-translation audit | Per language, one at a time, by you, no agents: a table of key, English, translation, back-translation, verdict for **all 156 strings**, key name and English beside every row. Output a short flagged list with corrections, apply, re-check, next language. Reports are in `docs/audit/<code>.md` (no `en.md`) and a final `SUMMARY.md` listing every change. The audit shares the author's blind spots: say so, and keep recommending a native review |
+| A8 (DONE) | Comprehension pass | Same reading, rating each **instruction** string (Access steps, errors, empty states, toasts): does a first-time user know what to do? Propose and apply rewrites |
 
 A1 outcome: a deterministic resolver `AppLanguages.resolve` (first supported language in the phone's list, else English; regions ignored) is wired through `localeListResolutionCallback`. It only runs while no language is chosen in the app. zh-TW opens Simplified Chinese (the only Chinese shipped).
 
 Order approved: A5, A1, A2, A3, A4, report; then A6; then A7 and A8 language by language.
 
-### B. Consent resilience
+### B. Consent resilience (DONE)
 
 | ID | Work |
 |---|---|
@@ -92,7 +92,7 @@ Order approved: A5, A1, A2, A3, A4, report; then A6; then A7 and A8 language by 
 | B2 | A throw from `canRequestAds()` (inside `UmpConsentService._current`) counts as an error: still ask for ads, log it, retry per B1 |
 | B3 | Tests: throwing case, retry-once, retry-does-not-loop (extend `test/core/consent_rules_test.dart` and `ad_provider_test.dart`) |
 
-### C. Review prompt (the owner's final wording)
+### C. Review prompt (DONE; C2 and C3 numbers were superseded: cooldowns 30/90/180 days with only the wait counting, quiet period 5 minutes)
 
 | ID | Work |
 |---|---|
@@ -102,7 +102,7 @@ Order approved: A5, A1, A2, A3, A4, report; then A6; then A7 and A8 language by 
 
 Update `review_provider_test.dart`, `models_test.dart`, `settings_screen_test.dart`, `docs/blueprint.md` section 5 and `docs/decisions.md`.
 
-### D. Storage and memory
+### D. Storage and memory (DONE; D2 resolved as 50 lines on screen and in the email, no code change)
 
 | ID | Work |
 |---|---|
@@ -139,13 +139,13 @@ Play account type and creation date; AdMob publisher ID; his "build" go-ahead; r
 
 ## Decisions added after the plan (from the owner)
 - C2 cooldowns: 30 days after the first ask, 90 after the second, 180 after every later one. A new ask needs only the wait to pass.
-- C3: exactly 10 minutes after an interstitial.
-- D2: the 500-line email was rejected as far too long; the owner has not yet given the new number.
+- C3: exactly 10 minutes after an interstitial (later changed by the owner to 5 minutes in b22c).
+- D2: the 500-line email was rejected as far too long; the owner then chose 50 lines on screen and 50 in the email (the log was already 50).
 
 
 ## Built after the plan (B, C, D), with the rules as built
 - Consent (B): a failed consent step (or a throwing canRequestAds) still asks for ads and is retried once on the next foreground; never more than once per launch.
-- Review (C): tapping Rate never touches the automatic prompt. First request after 10 saves on 3 days; then only time counts: 30 days after the first request, 90 after the second, 180 after every later one. Never within 10 minutes of an interstitial. Old "asked" settings become one request, and the wait starts at the next save.
+- Review (C): tapping Rate never touches the automatic prompt. First request after 10 saves on 3 days; then only time counts: 30 days after the first request, 90 after the second, 180 after every later one. Never within 5 minutes of an interstitial (10 until b22c). Old "asked" settings become one request, and the wait starts at the next save.
 - Storage (D): Flutter image cache capped at 50 MB; debug log 50 lines on screen and in the email; Settings row "Temporary files" with size and Clear; share cache capped at 200 MB (oldest first) plus the 24 hour rule; a save or share that would leave under 50 MB free is stopped before anything is copied and says so (lowStorage error, toast and error state in 11 languages); native out-of-space errors map to lowStorage.
 - Native code from D3, D4 and D5 was compiled and smoke-tested on the Android 13 and 14 emulators (save works, relaunch goes straight to Home). The low-storage stop and the 200 MB cap themselves were not exercised on a device.
 
